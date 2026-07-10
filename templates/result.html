@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NeuroScan AI — Result: {{ class_name }}</title>
+  <meta name="description" content="Brain tumor MRI classification result: {{ class_name }} with {{ confidence }}% confidence." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/css/style.css" />
+</head>
+<body>
+
+  <!-- ── Background ─────────────────────────────────────────────────────── -->
+  <div class="bg-orbs" aria-hidden="true">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
+  </div>
+  <div class="grid-overlay" aria-hidden="true"></div>
+
+  <!-- ── Header ─────────────────────────────────────────────────────────── -->
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="logo">
+        <span class="logo-icon" aria-hidden="true">🧠</span>
+        <span class="logo-text">NeuroScan <span class="logo-accent">AI</span></span>
+      </div>
+      <div style="display:flex; align-items:center; gap:0.75rem;">
+        <a href="/dashboard" class="btn-outline btn-sm" id="dashboard-link-btn">Dashboard</a>
+        <a href="/" class="btn-outline btn-sm" id="analyze-another-btn">← Analyze Another</a>
+      </div>
+    </div>
+  </header>
+
+  <!-- ── Results ────────────────────────────────────────────────────────── -->
+  <main class="main-content result-main">
+
+    <!-- ── Prediction Banner ────────────────────────────────────────────── -->
+    <section class="result-banner" aria-label="Prediction result">
+      <div class="banner-inner glass-card">
+        <div class="banner-left">
+          <p class="banner-label">Classification Result</p>
+          <h1 class="banner-class"
+              style="color: {{ class_color }}">{{ class_name }}</h1>
+          <div class="confidence-row">
+            <span class="confidence-value">{{ confidence }}%</span>
+            <span class="confidence-label">confidence</span>
+          </div>
+          <!-- Animated confidence bar -->
+          <div class="conf-bar-track" aria-label="Confidence bar">
+            <div class="conf-bar-fill"
+                 id="main-conf-bar"
+                 style="--target-width: {{ confidence }}%; background: {{ class_color }}">
+            </div>
+          </div>
+        </div>
+        <div class="banner-right">
+          <div class="verdict-badge" style="--badge-color: {{ class_color }}">
+            {% if class_name == "No Tumor" %}
+              <span class="verdict-icon" aria-hidden="true">✅</span>
+            {% else %}
+              <span class="verdict-icon" aria-hidden="true">⚠️</span>
+            {% endif %}
+            <span class="verdict-text">{{ class_name }}</span>
+          </div>
+          <p class="disclaimer">For educational purposes only.<br />Consult a qualified physician.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── Two-column layout ─────────────────────────────────────────────── -->
+    <div class="result-grid">
+
+      <!-- Left: Class Probabilities ─────────────────────────────────────── -->
+      <section class="glass-card prob-card" aria-label="Class probabilities">
+        <h2 class="card-title">Class Probabilities</h2>
+        <div class="prob-list">
+          {% set pill_colors = {
+            "Glioma":     "#e63946",
+            "Meningioma": "#f4a261",
+            "No Tumor":   "#2a9d8f",
+            "Pituitary":  "#a8dadc"
+          } %}
+          {% for cls, prob in all_probs.items() | sort(attribute='1', reverse=True) %}
+          <div class="prob-row {% if cls == class_name %}prob-row-active{% endif %}">
+            <div class="prob-header">
+              <span class="prob-label"
+                    style="color: {{ pill_colors[cls] }}">{{ cls }}</span>
+              <span class="prob-pct">{{ prob }}%</span>
+            </div>
+            <div class="prob-track">
+              <div class="prob-fill"
+                   style="--w: {{ prob }}%; background: {{ pill_colors[cls] }}"
+                   data-width="{{ prob }}">
+              </div>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      </section>
+
+      <!-- Right: Uploaded MRI ─────────────────────────────────────────────── -->
+      <section class="glass-card mri-card" aria-label="Uploaded MRI image">
+        <h2 class="card-title">Uploaded MRI</h2>
+        <div class="mri-img-wrap">
+          <img src="{{ img_url }}"
+               alt="Uploaded MRI scan"
+               class="mri-img"
+               id="uploaded-mri" />
+          <div class="mri-badge" style="background: {{ class_color }}">{{ class_name }}</div>
+        </div>
+      </section>
+
+    </div>
+
+    <!-- ── Grad-CAM Section ──────────────────────────────────────────────── -->
+    <section class="gradcam-section glass-card" aria-label="Grad-CAM explainability">
+      <h2 class="card-title">
+        🔍 Grad-CAM Explainability
+        <span class="title-sub">— Regions that influenced the prediction</span>
+      </h2>
+      <div class="gradcam-grid">
+
+        <figure class="gradcam-item">
+          <div class="gradcam-img-wrap">
+            <img src="{{ original_url }}"
+                 alt="Original MRI scan"
+                 class="gradcam-img" />
+          </div>
+          <figcaption class="gradcam-caption">Original</figcaption>
+        </figure>
+
+        <figure class="gradcam-item">
+          <div class="gradcam-img-wrap">
+            <img src="{{ heatmap_url }}"
+                 alt="Grad-CAM heatmap"
+                 class="gradcam-img" />
+          </div>
+          <figcaption class="gradcam-caption">Heatmap</figcaption>
+        </figure>
+
+        <figure class="gradcam-item gradcam-item-featured">
+          <div class="gradcam-img-wrap gradcam-featured-wrap">
+            <img src="{{ overlay_url }}"
+                 alt="MRI with Grad-CAM overlay"
+                 class="gradcam-img" />
+            <div class="gradcam-featured-badge">AI Focus Area</div>
+          </div>
+          <figcaption class="gradcam-caption">Overlay (MRI + Heatmap)</figcaption>
+        </figure>
+
+      </div>
+
+      <!-- Heatmap legend -->
+      <div class="heatmap-legend" aria-label="Heatmap color scale">
+        <span class="legend-label">Low Activation</span>
+        <div class="legend-gradient"></div>
+        <span class="legend-label">High Activation</span>
+      </div>
+    </section>
+
+    <!-- ── Action Buttons ────────────────────────────────────────────────── -->
+    <div class="result-actions">
+      <a href="/" class="btn-primary" id="new-analysis-btn">
+        <span>Analyze New MRI</span>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/>
+          <polyline points="17 8 12 3 7 8"/>
+          <line x1="12" y1="3" x2="12" y2="15"/>
+        </svg>
+      </a>
+    </div>
+
+  </main>
+
+  <!-- ── Footer ─────────────────────────────────────────────────────────── -->
+  <footer class="site-footer">
+    <p>NeuroScan AI &mdash; Built with TensorFlow &amp; Flask &nbsp;|&nbsp; For educational purposes only &mdash; not a medical device.</p>
+  </footer>
+
+  <script src="/static/js/app.js"></script>
+  <script>
+    // Animate probability bars and confidence bar on load
+    window.addEventListener("DOMContentLoaded", () => {
+      // Animate main confidence bar
+      const mainBar = document.getElementById("main-conf-bar");
+      if (mainBar) {
+        requestAnimationFrame(() => {
+          mainBar.style.width = mainBar.style.getPropertyValue("--target-width");
+        });
+      }
+
+      // Animate all prob bars
+      document.querySelectorAll(".prob-fill").forEach(bar => {
+        const target = bar.getAttribute("data-width") + "%";
+        bar.style.width = "0%";
+        setTimeout(() => {
+          bar.style.transition = "width 1s cubic-bezier(0.22, 1, 0.36, 1)";
+          bar.style.width = target;
+        }, 200);
+      });
+    });
+  </script>
+
+</body>
+</html>

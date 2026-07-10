@@ -1,0 +1,16 @@
+.venv/
+__pycache__/
+models/
+tumor_dataset/
+test_out/
+*.keras
+*.h5
+*.jpg
+*.png
+!static/images/*.png
+!static/images/*.jpg
+!static/images/*.ico
+!static/images/*.svg
+!static/css/*.css
+!static/js/*.js
+.DS_Store

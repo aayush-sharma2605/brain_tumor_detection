@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NeuroScan AI — Brain Tumor Classification</title>
+  <meta name="description" content="AI-powered MRI brain tumor classification using deep learning. Upload an MRI scan to detect glioma, meningioma, pituitary tumors, or confirm no tumor." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/css/style.css" />
+</head>
+<body>
+
+  <!-- ── Background Effects ─────────────────────────────────────────────── -->
+  <div class="bg-orbs" aria-hidden="true">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
+  </div>
+  <div class="grid-overlay" aria-hidden="true"></div>
+
+  <!-- ── Header ────────────────────────────────────────────────────────── -->
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="logo">
+        <span class="logo-icon" aria-hidden="true">🧠</span>
+        <span class="logo-text">NeuroScan <span class="logo-accent">AI</span></span>
+      </div>
+      <nav class="header-nav">
+        <a href="/dashboard" class="btn-outline btn-sm" id="dashboard-btn" style="margin-right:0.5rem;">Dashboard</a>
+        <span class="nav-badge {% if model_ready %}badge-ready{% else %}badge-warn{% endif %}">
+          <span class="pulse-dot"></span>
+          {% if model_ready %}Model Ready{% else %}Model Not Loaded{% endif %}
+        </span>
+      </nav>
+    </div>
+  </header>
+
+  <!-- ── Hero ──────────────────────────────────────────────────────────── -->
+  <main class="main-content">
+    <section class="hero">
+      <h1 class="hero-title">
+        Brain Tumor<br />
+        <span class="gradient-text">Classification</span>
+      </h1>
+      <p class="hero-subtitle">
+        Upload an MRI scan and our AI will classify it into one of four categories —
+        with confidence scores and Grad-CAM explainability heatmaps.
+      </p>
+
+      <!-- Class badges -->
+      <div class="class-pills" aria-label="Detectable tumor types">
+        <span class="pill pill-glioma">Glioma</span>
+        <span class="pill pill-meningioma">Meningioma</span>
+        <span class="pill pill-notumor">No Tumor</span>
+        <span class="pill pill-pituitary">Pituitary</span>
+      </div>
+    </section>
+
+    <!-- ── Upload Card ─────────────────────────────────────────────────── -->
+    <section class="upload-section">
+      <div class="glass-card upload-card">
+
+        {% if error %}
+        <div class="alert alert-error" role="alert" id="error-alert">
+          <span class="alert-icon">⚠️</span>
+          <span>{{ error }}</span>
+        </div>
+        {% endif %}
+
+        {% if not model_ready %}
+        <div class="alert alert-warn" role="alert">
+          <span class="alert-icon">🔧</span>
+          <span>No trained model found. Run <code>python train.py</code> first.</span>
+        </div>
+        {% endif %}
+
+        <form id="upload-form" action="/predict" method="POST" enctype="multipart/form-data">
+
+          <!-- Drop zone -->
+          <div class="drop-zone {% if not model_ready %}drop-zone-disabled{% endif %}"
+               id="drop-zone"
+               role="button"
+               aria-label="Upload MRI image — click or drag and drop"
+               tabindex="0">
+
+            <div class="drop-zone-content" id="drop-content">
+              <div class="drop-icon" aria-hidden="true">
+                <svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                  <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/>
+                  <polyline points="17 8 12 3 7 8"/>
+                  <line x1="12" y1="3" x2="12" y2="15"/>
+                </svg>
+              </div>
+              <p class="drop-title">Drop your MRI scan here</p>
+              <p class="drop-sub">or <span class="drop-link">browse files</span></p>
+              <p class="drop-formats">Supported: JPG, PNG, BMP, WebP</p>
+            </div>
+
+            <!-- Preview (hidden until image selected) -->
+            <div class="preview-container" id="preview-container" hidden>
+              <img id="preview-img" src="" alt="MRI preview" class="preview-img" />
+              <button type="button" class="remove-btn" id="remove-btn" aria-label="Remove selected image">✕</button>
+              <p class="preview-name" id="preview-name"></p>
+            </div>
+
+            <input type="file"
+                   id="mri-input"
+                   name="mri_image"
+                   accept=".jpg,.jpeg,.png,.bmp,.webp"
+                   class="file-input-hidden"
+                   aria-label="MRI image file input"
+                   {% if not model_ready %}disabled{% endif %} />
+          </div>
+
+          <!-- Submit button -->
+          <button type="submit"
+                  id="analyze-btn"
+                  class="btn-primary"
+                  disabled
+                  aria-label="Analyze MRI scan">
+            <span class="btn-text">Analyze MRI</span>
+            <span class="btn-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="11" cy="11" r="8"/>
+                <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+              </svg>
+            </span>
+          </button>
+
+        </form>
+
+        <!-- Loading overlay -->
+        <div class="loading-overlay" id="loading-overlay" hidden aria-live="polite">
+          <div class="loader-ring"></div>
+          <p class="loading-text">Analyzing MRI scan…</p>
+          <p class="loading-sub">Running inference + generating Grad-CAM</p>
+          
+          <!-- Progress bar added here -->
+          <div style="width: 80%; max-width: 300px; height: 6px; background: rgba(255,255,255,0.1); border-radius: 4px; margin-top: 1rem; overflow: hidden;">
+            <div id="upload-progress" style="width: 0%; height: 100%; background: linear-gradient(90deg, #4361ee, #f72585); transition: width 0.4s ease-out; box-shadow: 0 0 10px rgba(67, 97, 238, 0.5);"></div>
+          </div>
+          <p id="progress-text" style="font-size: 0.85rem; color: #8b949e; margin-top: 0.5rem;">0%</p>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ── Info Cards ──────────────────────────────────────────────────── -->
+    <section class="info-section" aria-label="About the model">
+      <div class="info-grid">
+        <div class="glass-card info-card">
+          <div class="info-icon" aria-hidden="true">🎯</div>
+          <h3>4 Classes</h3>
+          <p>Distinguishes between glioma, meningioma, pituitary tumor, and no tumor from MRI scans.</p>
+        </div>
+        <div class="glass-card info-card">
+          <div class="info-icon" aria-hidden="true">⚡</div>
+          <h3>EfficientNetB0</h3>
+          <p>Transfer learning from ImageNet using EfficientNetB0 with custom classification head.</p>
+        </div>
+        <div class="glass-card info-card">
+          <div class="info-icon" aria-hidden="true">🔍</div>
+          <h3>Grad-CAM</h3>
+          <p>Gradient-weighted Class Activation Maps highlight the exact regions driving the prediction.</p>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ── Footer ────────────────────────────────────────────────────────── -->
+  <footer class="site-footer">
+    <p>NeuroScan AI &mdash; Built with TensorFlow &amp; Flask &nbsp;|&nbsp; For educational purposes only &mdash; not a medical device.</p>
+  </footer>
+
+  <script src="/static/js/app.js?v=3"></script>
+</body>
+</html>
